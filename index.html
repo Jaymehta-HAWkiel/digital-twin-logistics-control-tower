@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Twin Logistics Control Tower</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#06111f; --panel:rgba(13,27,47,.82); --line:rgba(125,211,252,.22);
+      --text:#eaf6ff; --muted:#8fb3c7; --cyan:#38d9ff; --blue:#4f8cff;
+      --green:#39f7b5; --orange:#ffb86b; --red:#ff5c7a; --purple:#a78bfa;
+      --shadow:0 22px 55px rgba(0,0,0,.35); --radius:24px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; color:var(--text);
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      min-height:100vh; overflow-x:hidden;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56,217,255,.22), transparent 28%),
+        radial-gradient(circle at 85% 5%, rgba(167,139,250,.18), transparent 25%),
+        radial-gradient(circle at 50% 95%, rgba(57,247,181,.10), transparent 35%),
+        linear-gradient(135deg,#030814,#07182b 45%,#04101d);
+    }
+    body:before{
+      content:""; position:fixed; inset:0; pointer-events:none;
+      background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+      background-size:48px 48px; mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent 85%);
+    }
+    .wrap{width:min(1480px,calc(100% - 40px));margin:0 auto;padding:32px 0 52px;position:relative}
+    .glass{background:linear-gradient(145deg,rgba(15,32,56,.86),rgba(7,20,36,.72));border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.06);border-radius:var(--radius);backdrop-filter:blur(18px)}
+    .hero{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;align-items:stretch;margin-bottom:22px}
+    .hero-main{padding:30px;position:relative;overflow:hidden}
+    .hero-main:after{content:"";position:absolute;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(56,217,255,.25),transparent 62%);right:-150px;top:-170px}
+    .eyebrow{display:inline-flex;gap:8px;align-items:center;padding:8px 12px;border:1px solid rgba(56,217,255,.28);background:rgba(56,217,255,.08);border-radius:999px;color:#bff4ff;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+    .live-dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 18px var(--green);display:inline-block}
+    h1{margin:18px 0 10px;font-size:clamp(34px,5vw,64px);line-height:1.02;letter-spacing:-.055em}
+    .gradient-text{background:linear-gradient(90deg,#fff,#bff4ff 36%,#7dd3fc 64%,#a7f3d0);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .subtitle{color:var(--muted);font-size:17px;line-height:1.6;max-width:900px;margin:0}
+    .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+    .pill{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.055);padding:8px 11px;border-radius:999px;font-size:12px;color:#cde8f7}
+    .hero-side{padding:24px;display:flex;flex-direction:column;gap:16px;justify-content:space-between}
+    .status-row{display:flex;justify-content:space-between;gap:16px;align-items:center}
+    .clock{font-size:34px;font-weight:900;letter-spacing:-.04em}
+    .scenario{display:grid;gap:10px}
+    select{width:100%;background:rgba(255,255,255,.06);color:var(--text);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;outline:none}
+    option{background:#07182b}
+    .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:22px}
+    .kpi{padding:18px;position:relative;overflow:hidden}
+    .kpi:before{content:"";position:absolute;inset:auto -40px -70px auto;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(56,217,255,.15),transparent 70%)}
+    .kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-weight:800}
+    .kpi .value{font-size:32px;font-weight:950;margin:10px 0 4px;letter-spacing:-.04em}
+    .kpi .trend{font-size:13px;color:#a9c9d8}.up{color:var(--green)}.risk{color:var(--orange)}
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;margin-bottom:22px}
+    .card{padding:22px}.card-title{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:18px}
+    .card h2{margin:0;font-size:20px;letter-spacing:-.025em}.tag{font-size:12px;color:#9bdff2;border:1px solid rgba(56,217,255,.24);border-radius:999px;padding:6px 10px;background:rgba(56,217,255,.06)}
+    .factory{position:relative;min-height:420px;border-radius:20px;background:radial-gradient(circle at 20% 30%,rgba(56,217,255,.10),transparent 18%),linear-gradient(135deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08);overflow:hidden;padding:20px}
+    .zone{position:absolute;border:1px solid rgba(125,211,252,.26);background:rgba(7,18,33,.82);border-radius:18px;padding:12px;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+    .zone strong{display:block;font-size:14px;margin-bottom:6px}.zone span{font-size:12px;color:var(--muted)}.zone .mini{margin-top:8px;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.zone .mini i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--green))}
+    .z1{left:28px;top:28px;width:170px}.z2{left:268px;top:52px;width:180px}.z3{right:34px;top:42px;width:205px}.z4{left:72px;bottom:44px;width:195px}.z5{left:360px;bottom:68px;width:180px}.z6{right:64px;bottom:52px;width:190px}
+    .node{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--cyan);box-shadow:0 0 18px var(--cyan);animation:pulse 1.8s infinite}
+    .n1{left:215px;top:88px}.n2{left:485px;top:112px}.n3{right:260px;top:110px}.n4{left:293px;bottom:116px}.n5{left:575px;bottom:128px}.n6{right:278px;bottom:102px}
+    .flow{position:absolute;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.8;transform-origin:left center;animation:moveGlow 2.4s linear infinite}
+    .f1{left:205px;top:94px;width:285px;transform:rotate(5deg)}.f2{left:470px;top:116px;width:310px;transform:rotate(-2deg)}.f3{left:260px;bottom:124px;width:320px;transform:rotate(1deg)}.f4{left:590px;bottom:132px;width:310px;transform:rotate(-5deg)}.f5{left:160px;top:155px;width:260px;transform:rotate(75deg)}
+    @keyframes pulse{50%{transform:scale(1.45);opacity:.65}}@keyframes moveGlow{0%{opacity:.45}50%{opacity:1}100%{opacity:.45}}
+    .alerts{display:grid;gap:12px}.alert{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:14px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+    .icon{width:38px;height:38px;border-radius:14px;display:grid;place-items:center;background:rgba(56,217,255,.10);border:1px solid rgba(56,217,255,.20)}
+    .alert strong{display:block;font-size:14px}.alert span{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+    .severity{font-size:12px;border-radius:999px;padding:6px 10px;font-weight:900}.sev-low{background:rgba(57,247,181,.13);color:var(--green)}.sev-med{background:rgba(255,184,107,.13);color:var(--orange)}.sev-high{background:rgba(255,92,122,.15);color:var(--red)}
+    .three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:22px}.chart-box{height:280px}canvas{width:100%!important;height:100%!important}
+    .heatmap{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:12px}.cell{min-height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.08);display:flex;align-items:end;padding:8px;font-size:11px;color:#d9f3ff;background:rgba(57,247,181,.13)}.m{background:rgba(255,184,107,.22)}.h{background:rgba(255,92,122,.25)}.vh{background:linear-gradient(145deg,rgba(255,92,122,.34),rgba(167,139,250,.22))}
+    .roadmap{display:grid;gap:12px}.step{display:grid;grid-template-columns:92px 1fr 86px;gap:14px;align-items:center;padding:14px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}.phase{font-weight:900;color:#bff4ff}.progress{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--green));border-radius:999px}.percent{text-align:right;color:#cde8f7;font-weight:900}
+    .footer-note{margin-top:10px;color:#7fa5bb;font-size:12px;text-align:center}
+
+    .blink{animation:blink 1s infinite}
+    @keyframes blink{0%,100%{opacity:1;box-shadow:0 0 18px currentColor}50%{opacity:.35;box-shadow:0 0 4px currentColor}}
+    .particle{
+      position:absolute;width:9px;height:9px;border-radius:50%;
+      background:var(--green);box-shadow:0 0 18px var(--green);
+      z-index:5;animation:travel 5.5s linear infinite;
+    }
+    .p2{animation-delay:1.4s;background:var(--cyan);box-shadow:0 0 18px var(--cyan)}
+    .p3{animation-delay:2.8s;background:var(--orange);box-shadow:0 0 18px var(--orange)}
+    @keyframes travel{
+      0%{left:55px;top:96px;opacity:.2}
+      18%{left:285px;top:118px;opacity:1}
+      38%{left:520px;top:120px;opacity:1}
+      58%{left:710px;top:205px;opacity:1}
+      78%{left:555px;top:325px;opacity:1}
+      100%{left:900px;top:335px;opacity:.2}
+    }
+    .spark{
+      position:absolute;inset:auto 18px 18px auto;
+      font-size:11px;color:#bff4ff;background:rgba(56,217,255,.08);
+      border:1px solid rgba(56,217,255,.22);border-radius:999px;padding:7px 10px;
+    }
+    .last-update{color:#9bdff2;font-size:12px;margin-top:8px}
+    .pulse-card{animation:cardPulse 2.4s infinite}
+    @keyframes cardPulse{0%,100%{border-color:rgba(125,211,252,.22)}50%{border-color:rgba(255,184,107,.55)}}
+
+    @media (max-width:1100px){.hero,.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.three{grid-template-columns:1fr}.factory{min-height:560px}.z3{left:34px;top:190px;right:auto}.z4{left:270px;top:215px;bottom:auto}.z5{left:42px;bottom:90px}.z6{right:42px;bottom:80px}}
+    @media (max-width:700px){.wrap{width:min(100% - 24px,1480px);padding-top:18px}.kpis{grid-template-columns:1fr}.hero-main,.hero-side,.card{padding:18px}.factory{display:none}.step{grid-template-columns:1fr}.percent{text-align:left}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-main glass">
+        <div class="eyebrow"><span class="live-dot"></span> Digital Twin Logistics Control Tower</div>
+        <h1><span class="gradient-text">Internal Material Flow Optimization</span></h1>
+        <p class="subtitle">High-tech logistics dashboard for physical logistics, internal transport visibility, line feeding risks, bottleneck detection, shift performance and ERP-style material/order transparency.</p>
+        <div class="meta"><span class="pill">Physical Logistics</span><span class="pill">Internal Material Flow</span><span class="pill">Line Feeding Risk</span><span class="pill">Bottleneck Heatmap</span><span class="pill">SAP ERP-style Visibility</span><span class="pill">Simulated Portfolio Project</span></div>
+      </div>
+      <aside class="hero-side glass">
+        <div class="status-row"><div><div class="eyebrow"><span class="live-dot"></span> Live Simulation</div><div class="clock" id="clock">--:--</div><div class="last-update" id="lastUpdate">Last update: --</div></div><div style="text-align:right;color:var(--muted);font-size:13px">Control Tower Mode<br><strong style="color:var(--green)">Operational</strong></div></div>
+        <div class="scenario"><label style="color:var(--muted);font-size:13px">Scenario View</label><select id="scenario"><option value="normal">Normal Operations</option><option value="peak">Peak Shift Load</option><option value="delay">Transport Delay Risk</option><option value="shortage">Line Feeding Shortage Risk</option></select></div>
+      </aside>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi glass"><div class="label">Flow Efficiency</div><div class="value" id="kpi1">87%</div><div class="trend up">▲ +6% vs last shift</div></div>
+      <div class="kpi glass"><div class="label">Line Feeding Stability</div><div class="value" id="kpi2">92%</div><div class="trend up">Stable supply status</div></div>
+      <div class="kpi glass"><div class="label">Delay Risk</div><div class="value risk" id="kpi3">18%</div><div class="trend risk">Medium watch level</div></div>
+      <div class="kpi glass"><div class="label">Bottleneck Severity</div><div class="value" id="kpi4">2.4</div><div class="trend">Scale 1-5</div></div>
+      <div class="kpi glass"><div class="label">ERP Visibility</div><div class="value" id="kpi5">81%</div><div class="trend up">Order/material traceability</div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card glass">
+        <div class="card-title"><div><h2>Live Material Flow Map</h2><p style="margin:7px 0 0;color:var(--muted);font-size:14px">Digital twin view of warehouse-to-line logistics and internal transport routes.</p></div><span class="tag">Factory Layout Simulation</span></div>
+        <div class="factory">
+          <div class="particle p1"></div><div class="particle p2"></div><div class="particle p3"></div><div class="spark" id="liveFeed">Material unit M-204 moved to Line Feeding</div>
+          <div class="flow f1"></div><div class="flow f2"></div><div class="flow f3"></div><div class="flow f4"></div><div class="flow f5"></div>
+          <div class="node n1"></div><div class="node n2"></div><div class="node n3"></div><div class="node n4"></div><div class="node n5"></div><div class="node n6"></div>
+          <div class="zone z1"><strong>Inbound Dock</strong><span>Incoming material receipts</span><div class="mini"><i style="width:84%"></i></div></div>
+          <div class="zone z2"><strong>Warehouse Buffer</strong><span>Storage & picking queue</span><div class="mini"><i style="width:72%"></i></div></div>
+          <div class="zone z3"><strong>Line Feeding Area</strong><span>Production supply stability</span><div class="mini"><i style="width:92%"></i></div></div>
+          <div class="zone z4"><strong>Internal Transport</strong><span>Milk-run / tugger route</span><div class="mini"><i style="width:68%"></i></div></div>
+          <div class="zone z5"><strong>Quality Gate</strong><span>Deviation check & release</span><div class="mini"><i style="width:76%"></i></div></div>
+          <div class="zone z6"><strong>Production Line</strong><span>Material availability</span><div class="mini"><i style="width:89%"></i></div></div>
+        </div>
+      </div>
+      <div class="card glass">
+        <div class="card-title"><div><h2>Control Tower Alerts</h2><p style="margin:7px 0 0;color:var(--muted);font-size:14px">Priority-based actions for physical logistics operations.</p></div><span class="tag">Real-time Logic</span></div>
+        <div class="alerts">
+          <div class="alert pulse-card" id="alert1"><div class="icon blink">⚠</div><div><strong id="alertTitle1">Route B delay probability increasing</strong><span id="alertText1">Internal transport lead time above target by 11 min</span></div><div class="severity sev-med" id="alertSev1">MED</div></div>
+          <div class="alert"><div class="icon">▣</div><div><strong>Line 3 material supply under watch</strong><span>Line feeding buffer below preferred stability range</span></div><div class="severity sev-high">HIGH</div></div>
+          <div class="alert"><div class="icon">✓</div><div><strong>ERP order visibility stable</strong><span>Material/order traceability above operational threshold</span></div><div class="severity sev-low">LOW</div></div>
+          <div class="alert"><div class="icon">↻</div><div><strong>CIP action recommended</strong><span>Reduce manual handover steps between picking and transport</span></div><div class="severity sev-med">MED</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="three">
+      <div class="card glass"><div class="card-title"><h2>Shift-wise Logistics Performance</h2><span class="tag">Flow KPI</span></div><div class="chart-box"><canvas id="shiftChart"></canvas></div></div>
+      <div class="card glass"><div class="card-title"><h2>Line Feeding Risk Status</h2><span class="tag">Supply Risk</span></div><div class="chart-box"><canvas id="riskChart"></canvas></div></div>
+      <div class="card glass"><div class="card-title"><h2>SAP ERP-style Visibility</h2><span class="tag">Data Quality</span></div><div class="chart-box"><canvas id="erpChart"></canvas></div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card glass">
+        <div class="card-title"><div><h2>Bottleneck Heatmap</h2><p style="margin:7px 0 0;color:var(--muted);font-size:14px">Heatmap showing where delays, shortages or manual process steps create logistics friction.</p></div><span class="tag">Risk Hotspots</span></div>
+        <div class="heatmap">
+          <div class="cell">Inbound<br>Low</div><div class="cell m">Dock<br>Med</div><div class="cell">GR Area<br>Low</div><div class="cell h">Picking<br>High</div><div class="cell m">Buffer<br>Med</div><div class="cell">Line 1<br>Low</div>
+          <div class="cell">Line 2<br>Low</div><div class="cell vh">Line 3<br>Very High</div><div class="cell h">Route B<br>High</div><div class="cell m">Quality<br>Med</div><div class="cell">Packing<br>Low</div><div class="cell h">ERP Sync<br>High</div>
+          <div class="cell m">Shift A<br>Med</div><div class="cell">Shift B<br>Low</div><div class="cell h">Shift C<br>High</div><div class="cell m">Handover<br>Med</div><div class="cell">Dispatch<br>Low</div><div class="cell">Return<br>Low</div>
+        </div>
+      </div>
+      <div class="card glass">
+        <div class="card-title"><div><h2>Implementation Roadmap</h2><p style="margin:7px 0 0;color:var(--muted);font-size:14px">From concept to implementation: strategic logistics digitalization workflow.</p></div><span class="tag">Project Management</span></div>
+        <div class="roadmap">
+          <div class="step"><div class="phase">01 Discover</div><div class="progress"><i style="width:100%"></i></div><div class="percent">100%</div></div>
+          <div class="step"><div class="phase">02 Analyze</div><div class="progress"><i style="width:88%"></i></div><div class="percent">88%</div></div>
+          <div class="step"><div class="phase">03 Design</div><div class="progress"><i style="width:74%"></i></div><div class="percent">74%</div></div>
+          <div class="step"><div class="phase">04 Test</div><div class="progress"><i style="width:61%"></i></div><div class="percent">61%</div></div>
+          <div class="step"><div class="phase">05 Scale</div><div class="progress"><i style="width:42%"></i></div><div class="percent">42%</div></div>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">Digital Twin Logistics Control Tower · Simulated portfolio dashboard · Jay Mehta</p>
+  </main>
+
+  <script>
+    const colors={cyan:'#38d9ff',blue:'#4f8cff',green:'#39f7b5',orange:'#ffb86b',red:'#ff5c7a',purple:'#a78bfa',grid:'rgba(255,255,255,.08)',text:'#cde8f7'};
+    function updateClock(){
+      const now=new Date();
+      document.getElementById('clock').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      document.getElementById('lastUpdate').textContent='Last update: '+now.toLocaleTimeString();
+    }
+    updateClock();setInterval(updateClock,1000);
+    Chart.defaults.color=colors.text;Chart.defaults.font.family='Inter, system-ui, sans-serif';
+
+    function jitter(value, spread, min, max){
+      const next=value+(Math.random()*spread*2-spread);
+      return Math.max(min,Math.min(max,Math.round(next)));
+    }
+
+    const shiftChart=new Chart(document.getElementById('shiftChart'),{
+      type:'line',
+      data:{labels:['06:00','08:00','10:00','12:00','14:00','16:00','18:00'],
+      datasets:[
+        {label:'Flow Efficiency %',data:[76,82,86,81,88,91,87],borderColor:colors.cyan,backgroundColor:'rgba(56,217,255,.12)',tension:.42,fill:true,pointRadius:3},
+        {label:'Target %',data:[85,85,85,85,85,85,85],borderColor:colors.green,borderDash:[7,7],pointRadius:0}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:900},plugins:{legend:{labels:{boxWidth:10}}},scales:{x:{grid:{color:colors.grid}},y:{grid:{color:colors.grid},suggestedMin:60,suggestedMax:100}}}
+    });
+
+    const riskChart=new Chart(document.getElementById('riskChart'),{
+      type:'doughnut',
+      data:{labels:['Stable','Watch','Critical'],datasets:[{data:[64,24,12],backgroundColor:[colors.green,colors.orange,colors.red],borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'70%',animation:{duration:900},plugins:{legend:{position:'bottom',labels:{boxWidth:10}}}}
+    });
+
+    const erpChart=new Chart(document.getElementById('erpChart'),{
+      type:'bar',
+      data:{labels:['Orders','Materials','GR','Transport','Line Supply'],datasets:[{label:'Visibility %',data:[86,82,74,78,84],backgroundColor:['rgba(56,217,255,.75)','rgba(79,140,255,.75)','rgba(57,247,181,.75)','rgba(255,184,107,.75)','rgba(167,139,250,.75)'],borderRadius:12}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:900},plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:colors.grid},suggestedMax:100}}}
+    });
+
+    const scenarios={
+      normal:{k1:87,k2:92,k3:18,k4:2.4,k5:81,shift:[76,82,86,81,88,91,87],risk:[64,24,12],erp:[86,82,74,78,84]},
+      peak:{k1:79,k2:84,k3:31,k4:3.1,k5:78,shift:[70,74,79,76,82,84,79],risk:[49,34,17],erp:[82,79,70,73,79]},
+      delay:{k1:73,k2:81,k3:42,k4:3.7,k5:75,shift:[68,72,70,74,76,78,73],risk:[42,37,21],erp:[81,76,69,66,75]},
+      shortage:{k1:76,k2:69,k3:35,k4:4.0,k5:77,shift:[72,75,73,77,74,79,76],risk:[38,39,23],erp:[83,77,72,70,68]}
+    };
+    let current='normal';
+
+    function applyScenario(name){
+      current=name;
+      const s=scenarios[name];
+      document.getElementById('kpi1').textContent=s.k1+'%';
+      document.getElementById('kpi2').textContent=s.k2+'%';
+      document.getElementById('kpi3').textContent=s.k3+'%';
+      document.getElementById('kpi4').textContent=s.k4.toFixed(1);
+      document.getElementById('kpi5').textContent=s.k5+'%';
+      shiftChart.data.datasets[0].data=[...s.shift];
+      riskChart.data.datasets[0].data=[...s.risk];
+      erpChart.data.datasets[0].data=[...s.erp];
+      shiftChart.update();riskChart.update();erpChart.update();
+    }
+
+    document.getElementById('scenario').addEventListener('change',e=>applyScenario(e.target.value));
+
+    const feedMessages=[
+      'Material unit M-204 moved to Line Feeding',
+      'Route B delay risk recalculated',
+      'ERP order visibility refreshed',
+      'Picking queue reduced by 3 units',
+      'Line 3 buffer level under watch',
+      'CIP action triggered for handover point'
+    ];
+    const alertMessages=[
+      ['Route B delay probability increasing','Internal transport lead time above target by 11 min','MED','sev-med'],
+      ['Line 3 shortage risk detected','Line feeding buffer below preferred stability range','HIGH','sev-high'],
+      ['Picking queue normalized','Material handover delay reduced after prioritization','LOW','sev-low'],
+      ['ERP sync delay under watch','Goods movement posting visibility slightly below target','MED','sev-med']
+    ];
+
+    function liveTick(){
+      const s=scenarios[current];
+
+      const flow=jitter(parseInt(document.getElementById('kpi1').textContent),4,62,95);
+      const stability=jitter(parseInt(document.getElementById('kpi2').textContent),5,58,97);
+      const delay=jitter(parseInt(document.getElementById('kpi3').textContent),5,8,55);
+      const severity=(Math.max(1,Math.min(5,(delay/11)+(Math.random()*.4)))).toFixed(1);
+      const visibility=jitter(parseInt(document.getElementById('kpi5').textContent),4,60,96);
+
+      document.getElementById('kpi1').textContent=flow+'%';
+      document.getElementById('kpi2').textContent=stability+'%';
+      document.getElementById('kpi3').textContent=delay+'%';
+      document.getElementById('kpi4').textContent=severity;
+      document.getElementById('kpi5').textContent=visibility+'%';
+
+      shiftChart.data.datasets[0].data=shiftChart.data.datasets[0].data.map(v=>jitter(v,4,58,96));
+      const stable=Math.max(30,Math.min(80,100-delay-Math.round(Math.random()*12)));
+      const critical=Math.max(8,Math.min(28,Math.round(delay/2)));
+      riskChart.data.datasets[0].data=[stable,100-stable-critical,critical];
+      erpChart.data.datasets[0].data=erpChart.data.datasets[0].data.map(v=>jitter(v,4,58,97));
+
+      shiftChart.update();riskChart.update();erpChart.update();
+
+      document.getElementById('liveFeed').textContent=feedMessages[Math.floor(Math.random()*feedMessages.length)];
+      const a=alertMessages[Math.floor(Math.random()*alertMessages.length)];
+      document.getElementById('alertTitle1').textContent=a[0];
+      document.getElementById('alertText1').textContent=a[1];
+      const sev=document.getElementById('alertSev1');
+      sev.textContent=a[2];
+      sev.className='severity '+a[3];
+      document.getElementById('alert1').classList.add('pulse-card');
+    }
+
+    setInterval(liveTick,3000);
+
+  </script>
+</body>
+</html>
